@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlight Prospect — Space Exploration</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #04060f; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #e8ecff; display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; overflow: hidden;
+    background: radial-gradient(1200px 700px at 50% -10%, #101a3d 0%, #04060f 60%);
+  }
+  #wrap { position: relative; width: 960px; height: 600px; }
+  canvas { display: block; width: 960px; height: 600px; border-radius: 10px;
+    box-shadow: 0 0 0 2px #232a4d, 0 0 44px rgba(34, 211, 238, 0.22), 0 0 90px rgba(124, 58, 237, 0.14); }
+  .hud { position: absolute; left: 0; right: 0; top: 0; padding: 8px 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.85); }
+  .hud .col { display: flex; flex-direction: column; gap: 2px; }
+  .hud .label { font-size: 10px; letter-spacing: 2px; color: #9aa6d8; font-weight: 700; }
+  .hud .big { font-size: 22px; font-weight: 800; line-height: 1.05; }
+  .hud .big small { font-size: 12px; color: #9aa6d8; font-weight: 700; }
+  .fuel-bar { width: 150px; height: 9px; border: 1px solid #2b3a6e; border-radius: 5px;
+    background: rgba(8, 12, 32, 0.8); overflow: hidden; margin-top: 2px; }
+  #hud-fuel-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #0ea5e9, #54ff9f); }
+  #hud-fuel-fill.low { background: linear-gradient(90deg, #ef4444, #f97316); }
+  #hud-credits { color: #ffd21f; }
+  #hud-score { color: #a5f3fc; }
+  #hud-mission { font-size: 12px; font-weight: 700; color: #a7f3d0; }
+  #hud-context { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+    font-size: 12px; font-weight: 700; color: #dbeafe; background: rgba(4, 8, 20, 0.72);
+    border: 1px solid #2b3a6e; border-radius: 6px; padding: 5px 12px; white-space: nowrap; }
+  .log-panel { position: absolute; right: 10px; top: 74px; width: 300px;
+    background: rgba(4, 8, 20, 0.78); border: 1px solid #2b3a6e; border-radius: 8px;
+    padding: 8px 10px; pointer-events: none; }
+  .log-panel h3 { font-size: 10px; letter-spacing: 2px; color: #9aa6d8; margin-bottom: 5px; }
+  .log-line { font-size: 11.5px; line-height: 1.45; color: #c6cff5; padding: 1px 0; }
+  .log-line .log-t { color: #64748b; font-weight: 700; margin-right: 4px; }
+  .log-line.scan { color: #7dd3fc; }
+  .log-line.mission { color: #54ff9f; font-weight: 700; }
+  .log-line.event { color: #ff8fa3; }
+  .keys { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: #8b98c9;
+    line-height: 1.7; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+  .keys b { color: #dfe6ff; }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 13px; text-align: center;
+    padding: 24px; border-radius: 10px; }
+  /* Dock and upgrades sit on the left so the discovery log stays readable. */
+  #screen-dock, #screen-upgrades { align-items: flex-start; padding-left: 48px; }
+  .hidden { display: none !important; }
+  h1.title { font-size: 52px; line-height: 0.95; font-weight: 900; letter-spacing: 1px;
+    background: linear-gradient(180deg, #a5f3fc 0%, #22d3ee 45%, #a78bfa 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.45)); }
+  .subtitle { font-size: 13px; letter-spacing: 6px; color: #ffd21f; font-weight: 800; }
+  .tagline { font-size: 14px; color: #c6cff5; max-width: 520px; line-height: 1.55; }
+  .tagline b { color: #fff; }
+  .controls { font-size: 13px; color: #9aa6d8; line-height: 1.9; }
+  .controls b { color: #fff; background: #1c2447; border: 1px solid #33407a;
+    border-radius: 4px; padding: 1px 7px; font-size: 12px; }
+  button { pointer-events: auto; cursor: pointer; border: none; border-radius: 8px;
+    padding: 13px 34px; font-size: 17px; font-weight: 800; letter-spacing: 1px; color: #06121f;
+    background: linear-gradient(90deg, #22d3ee, #54ff9f);
+    box-shadow: 0 0 22px rgba(34, 211, 238, 0.5); transition: transform 0.08s; }
+  button:hover { transform: scale(1.05); }
+  button.ghost { background: transparent; color: #c6cff5; border: 1px solid #3a467e;
+    box-shadow: none; font-size: 13px; padding: 9px 20px; }
+  h2.over { font-size: 42px; font-weight: 900; color: #ff5d5d;
+    text-shadow: 0 0 22px rgba(255, 93, 93, 0.55); }
+  h2.panel { font-size: 30px; font-weight: 900; color: #a5f3fc;
+    text-shadow: 0 0 18px rgba(34, 211, 238, 0.4); }
+  #over-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; width: 380px;
+    background: rgba(10, 14, 34, 0.85); border: 1px solid #2b3a6e; border-radius: 10px; padding: 16px 20px; }
+  #over-stats div { display: flex; justify-content: space-between; gap: 10px;
+    font-size: 13px; border-bottom: 1px dashed #26305c; padding-bottom: 5px; }
+  #over-stats span { color: #9aa6d8; font-weight: 700; letter-spacing: 1px; font-size: 11px; }
+  #over-stats b { color: #fff; }
+  .dock-box, .upg-box { width: 460px; background: rgba(10, 14, 34, 0.9);
+    border: 1px solid #2b3a6e; border-radius: 10px; padding: 16px 20px; text-align: left; }
+  .dock-box p { font-size: 13px; color: #c6cff5; line-height: 1.6; margin-bottom: 8px; }
+  .dock-box .row { display: flex; justify-content: space-between; font-size: 13px;
+    border-bottom: 1px dashed #26305c; padding: 6px 0; }
+  .dock-box .row b { color: #ffd21f; }
+  .dock-box .row span { color: #9aa6d8; font-weight: 700; letter-spacing: 1px; font-size: 11px; }
+  .upg { display: flex; align-items: center; gap: 12px; font-size: 13px;
+    border-bottom: 1px dashed #26305c; padding: 7px 0; }
+  .upg-key { background: #1c2447; border: 1px solid #33407a; border-radius: 4px;
+    padding: 2px 8px; font-weight: 800; color: #fff; }
+  .upg-body { flex: 1; display: flex; flex-direction: column; }
+  .upg-body span { font-size: 11.5px; color: #9aa6d8; }
+  .upg-cost { color: #ffd21f; }
+  .upg.afford .upg-cost { color: #54ff9f; }
+  .pause-note { font-size: 13px; color: #9aa6d8; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+
+  <div class="hud hidden" id="hud">
+    <div class="col">
+      <span class="label">FUEL</span>
+      <span class="big"><span id="hud-fuel">100 / 100</span></span>
+      <div class="fuel-bar"><div id="hud-fuel-fill"></div></div>
+      <span id="hud-mission"></span>
+    </div>
+    <div class="col" style="align-items:center">
+      <span class="label">SCORE</span>
+      <span class="big" id="hud-score">0</span>
+      <span class="label" style="margin-top:4px">ORE <span id="hud-ore" style="color:#ffd21f;font-size:15px">0</span>
+        &nbsp;·&nbsp; DATA <span id="hud-data" style="color:#7dd3fc;font-size:15px">0</span></span>
+    </div>
+    <div class="col" style="align-items:flex-end">
+      <span class="label">CREDITS</span>
+      <span class="big" id="hud-credits">25</span>
+      <span class="label">E SCAN · F DOCK · U UPGRADES</span>
+    </div>
+  </div>
+
+  <div class="log-panel" id="log-panel">
+    <h3>◆ DISCOVERY LOG</h3>
+    <div id="log-list"></div>
+  </div>
+
+  <div id="hud-context"></div>
+  <div class="keys"><b>WASD / ←↑↓→</b> thrust &nbsp; <b>E</b> scan / land / mine<br><b>F</b> dock at station &nbsp; <b>U</b> upgrades &nbsp; <b>P</b> pause &nbsp; <b>R</b> restart</div>
+
+  <div class="screen" id="screen-title">
+    <h1 class="title">STARLIGHT<br>PROSPECT</h1>
+    <div class="subtitle">A SPACE EXPLORATION GAME</div>
+    <p class="tagline">Pilot a survey ship across a procedurally seeded star map.
+      <b>Scan planets</b>, <b>land and mine ore</b>, sell your haul at the station,
+      upgrade your ship — and find the <b>alien signal</b> hiding out there.</p>
+    <div class="controls">
+      <b>W A S D</b> / <b>← ↑ ↓ →</b> thrust &nbsp; <b>E</b> scan · land · mine (hold)<br>
+      <b>F</b> dock at station &nbsp; <b>U</b> ship upgrades &nbsp; <b>P</b> pause &nbsp; <b>R</b> restart
+    </div>
+    <button id="btn-start">LAUNCH EXPEDITION</button>
+    <div class="pause-note">Fuel is life: run dry far from the station and you are stranded.</div>
+  </div>
+
+  <div class="screen hidden" id="screen-pause">
+    <h2 class="panel">PAUSED</h2>
+    <p class="pause-note">The stars wait. Your fuel does not burn while paused.</p>
+    <button id="btn-resume">RESUME</button>
+  </div>
+
+  <div class="screen hidden" id="screen-over">
+    <h2 class="over" id="over-title">STRANDED!</h2>
+    <div id="over-stats"></div>
+    <button id="btn-again">FLY AGAIN (R)</button>
+  </div>
+
+  <div class="screen hidden" id="screen-dock">
+    <h2 class="panel">HOME STATION</h2>
+    <div class="dock-box">
+      <p id="dock-msg"></p>
+      <div class="row"><span>1 — REFUEL</span><b>1 CR per 2 fuel</b></div>
+      <div class="row"><span>2 — SELL ORE</span><b>3 CR per ore</b></div>
+      <div class="row"><span>3 — SELL DATA</span><b>8 CR per data</b></div>
+    </div>
+    <button id="btn-undock">UNDOCK (F)</button>
+  </div>
+
+  <div class="screen hidden" id="screen-upgrades">
+    <h2 class="panel">SHIP UPGRADES</h2>
+    <div class="upg-box" id="upgrades-list"></div>
+    <button class="ghost" id="btn-close-upgrades">CLOSE (U)</button>
+  </div>
+</div>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
